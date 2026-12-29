@@ -23,3 +23,5 @@ Thumbs.db
 *.tsbuildinfo
 # Exclude accidentally nested extracted project
 Online-Code-Editor/
+# Vite cache
+.vite/
