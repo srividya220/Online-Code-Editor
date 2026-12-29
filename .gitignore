@@ -1,0 +1,25 @@
+
+# Dependencies
+node_modules/
+
+# Production build
+dist/
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor and operating system
+.vscode/
+.DS_Store
+Thumbs.db
+
+# TypeScript cache
+*.tsbuildinfo
+# Exclude accidentally nested extracted project
+Online-Code-Editor/
