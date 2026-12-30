@@ -1,3 +1,4 @@
+
 import bcrypt from "bcryptjs";
 import mongoose, { Schema, type Document, type Model } from "mongoose";
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from "../config/languages";
@@ -14,7 +15,8 @@ export interface IUser extends Document {
   _id: mongoose.Types.ObjectId;
   name: string;
   email: string;
-  password: string;
+  password?: string;
+  googleId?: string;
   role: UserRole;
   isActive: boolean;
   preferences: IUserPreferences;
@@ -72,8 +74,14 @@ const userSchema = new Schema<IUser>(
     },
     password: {
       type: String,
-      required: [true, "Password is required"],
+      required: false,
       minlength: [6, "Password must be at least 6 characters"],
+      select: false
+    },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
       select: false
     },
     role: {
@@ -103,6 +111,7 @@ const userSchema = new Schema<IUser>(
         delete ret._id;
         delete ret.__v;
         delete ret.password;
+        delete ret.googleId;
         return ret;
       }
     }
@@ -113,7 +122,8 @@ userSchema.index({ role: 1, isActive: 1 });
 userSchema.index({ createdAt: -1 });
 
 userSchema.pre("save", async function hashPasswordIfModified(next) {
-  if (!this.isModified("password")) return next();
+  if (!this.isModified("password") || !this.password) return next();
+
   try {
     const salt = await bcrypt.genSalt(BCRYPT_SALT_ROUNDS);
     this.password = await bcrypt.hash(this.password, salt);
@@ -126,6 +136,7 @@ userSchema.pre("save", async function hashPasswordIfModified(next) {
 userSchema.methods.comparePassword = async function comparePassword(
   candidate: string
 ): Promise<boolean> {
+  if (!this.password) return false;
   return bcrypt.compare(candidate, this.password);
 };
 

@@ -63,7 +63,9 @@ api.interceptors.response.use(
     const status = error?.response?.status;
     const url: string = error?.config?.url || "";
     const isAuthAttempt =
-      url.includes("/auth/login") || url.includes("/auth/register");
+      url.includes("/auth/login") ||
+      url.includes("/auth/register") ||
+      url.includes("/auth/google");
 
     if (status === 401 && !isAuthAttempt && getStoredToken()) {
       setStoredToken(null);
@@ -151,6 +153,14 @@ export const authApi = {
     const res = await api.post<Envelope<{ token: string; user: UserProfile }>>(
       "/auth/login",
       payload
+    );
+    return res.data.data;
+  },
+
+  async googleLogin(credential: string) {
+    const res = await api.post<Envelope<{ token: string; user: UserProfile }>>(
+      "/auth/google",
+      { credential }
     );
     return res.data.data;
   },

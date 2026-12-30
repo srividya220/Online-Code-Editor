@@ -1,6 +1,8 @@
+
 import type { Request, Response } from "express";
 import {
   getUserProfile,
+  googleLoginUser,
   loginUser,
   registerUser
 } from "../services/authService";
@@ -15,6 +17,14 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
 export const login = asyncHandler(async (req: Request, res: Response) => {
   const result = await loginUser(req.body);
   sendSuccess(res, result, "Logged in successfully.");
+});
+
+export const googleLogin = asyncHandler(async (req: Request, res: Response) => {
+  const result = await googleLoginUser({
+    credential: req.body.credential
+  });
+
+  sendSuccess(res, result, "Google authentication successful.");
 });
 
 export const logout = asyncHandler(async (_req: Request, res: Response) => {

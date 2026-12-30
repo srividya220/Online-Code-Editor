@@ -1,6 +1,10 @@
 import { User, type IUser } from "../models/User";
 import { AppError } from "../utils/AppError";
 import { signAccessToken } from "../utils/jwt";
+import { OAuth2Client } from "google-auth-library";
+import { env } from "../config/env";
+
+const googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
 function serializeUser(user: IUser) {
   return {
@@ -122,4 +126,99 @@ export async function updateUserProfile(
 
   await user.save();
   return serializeUser(user);
+}
+
+export async function googleLoginUser(input: { credential: string }) {
+  if (!env.GOOGLE_CLIENT_ID) {
+    throw new AppError(
+      "Google authentication is not configured.",
+      500,
+      "GOOGLE_AUTH_CONFIG_ERROR"
+    );
+  }
+
+  let payload;
+
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken: input.credential,
+      audience: env.GOOGLE_CLIENT_ID
+    });
+
+    payload = ticket.getPayload();
+  } catch {
+    throw new AppError(
+      "Invalid or expired Google credential.",
+      401,
+      "INVALID_GOOGLE_CREDENTIAL"
+    );
+  }
+
+  if (
+    !payload ||
+    !payload.sub ||
+    !payload.email ||
+    !payload.email_verified
+  ) {
+    throw new AppError(
+      "Google account verification failed.",
+      401,
+      "GOOGLE_VERIFICATION_FAILED"
+    );
+  }
+
+  const email = payload.email.toLowerCase();
+  const googleId = payload.sub;
+
+  // First, check whether this Google account is already linked.
+  let user = await User.findOne({ googleId }).select("+googleId");
+
+  if (!user) {
+    // Check whether an account with this verified email already exists.
+    user = await User.findOne({ email }).select("+googleId");
+
+    if (user) {
+      if (user.googleId && user.googleId !== googleId) {
+        throw new AppError(
+          "This email is already linked to another Google account.",
+          409,
+          "GOOGLE_ACCOUNT_CONFLICT"
+        );
+      }
+
+      if (!user.googleId) {
+        user.googleId = googleId;
+      }
+    } else {
+      user = new User({
+        name: payload.name || email.split("@")[0],
+        email,
+        googleId,
+        role: "user",
+        isActive: true
+      });
+    }
+  }
+
+  if (!user.isActive) {
+    throw new AppError(
+      "Your account has been deactivated. Contact an administrator.",
+      403,
+      "ACCOUNT_DEACTIVATED"
+    );
+  }
+
+  user.lastLoginAt = new Date();
+  await user.save();
+
+  const token = signAccessToken({
+    id: user._id.toString(),
+    role: user.role,
+    email: user.email
+  });
+
+  return {
+    token,
+    user: serializeUser(user)
+  };
 }
