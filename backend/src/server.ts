@@ -1,3 +1,9 @@
+
+import dns from "node:dns";
+
+// Use reliable public DNS servers for MongoDB Atlas SRV lookups.
+dns.setServers(["8.8.8.8", "1.1.1.1"]);
+
 import { createApp } from "./app";
 import { connectDatabase, disconnectDatabase } from "./config/database";
 import { env, validateRuntimeEnv } from "./config/env";
